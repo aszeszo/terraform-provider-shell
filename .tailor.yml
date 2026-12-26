@@ -60,9 +60,6 @@ code_scanning:
     - actions
     - go
 
-code_quality:
-  state: not-configured
-  languages: []
 
 ruleset:
   enforcement: active
