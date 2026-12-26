@@ -1,0 +1,48 @@
+name: Build binaries
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Read provider version
+        id: version
+        run: |
+          version=$(cat version/VERSION)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+      - name: Cross-compile unsigned snapshots
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: v2.20.7
+          args: release --snapshot --clean --skip=publish,sign
+        env:
+          GORELEASER_CURRENT_TAG: ${{ steps.version.outputs.tag }}
+      - name: Verify all platform archives and checksums
+        run: sh tests/check-packages.sh
+      - name: Upload provider packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: terraform-provider-shell-${{ github.sha }}
+          path: |
+            dist/*.zip
+            dist/*_SHA256SUMS
+            dist/*_manifest.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

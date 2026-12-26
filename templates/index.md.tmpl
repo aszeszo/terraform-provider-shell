@@ -1,0 +1,20 @@
+---
+page_title: Shell Provider
+description: Run lifecycle scripts and manage files over local, SSH, Docker and Kubernetes transports.
+---
+
+# Shell provider
+
+Use Terraform 1.11.4+ or OpenTofu 1.11.0+ with a trusted POSIX shell target. Configure a separate provider alias for each target. Without a transport the provider executes locally on the machine running the CLI.
+
+{{ tffile "examples/provider/provider.tf" }}
+
+## Execution and state
+
+Data sources and resource reads can run during plan. Trust the configuration, state, target and scripts before running any CLI operation. Keep reads free of side effects. Remote cancellation stops the client stream but may leave a command running.
+
+Ordinary script bodies, resource credentials and data source results persist in state, including sensitive values. Use an agent or runtime provider credentials and an ephemeral variable with `shell_sensitive_file.content_wo` for secrets. Increment `content_wo_version` to rotate. Avoid reading secrets back into ordinary data sources.
+
+A resource transport replaces the whole provider transport. Docker and Kubernetes filters require a unique running match by default. To choose among replicas set `selection` to `first` or `last` by name, or `oldest` or `newest` by creation time. For example, use `pod_label = "app=web"` with `selection = "newest"` and `container = "app"` to exec in the app container of the newest matching pod. Data sources select on each read. A managed resource remembers the selected identity and refuses to act on a different one. Restore the original provider configuration before destroy. See the [usage and migration notes](https://github.com/aszeszo/terraform-provider-shell#upgrading-from-private-builds).
+
+{{ .SchemaMarkdown }}
